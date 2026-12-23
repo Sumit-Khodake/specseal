@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import os
 import httpx
 from dotenv import load_dotenv
@@ -16,6 +18,22 @@ CHAT_MODEL = os.getenv("OLLAMA_CHAT_MODEL", "llama3.2:3b")
 EMBED_MODEL = os.getenv("OLLAMA_EMBED_MODEL", "nomic-embed-text")
 USE_LLM_SUMMARY = os.getenv("USE_LLM_SUMMARY", "0").strip() == "1"
 supabase = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_KEY"])
+
+
+class Violation(BaseModel):
+    field: str = Field(description="Declaration name, e.g., MRP, Net Quantity, Expiry Date")
+    rule_reference: str = Field(description="Cited rule/section from the provided legal context")
+    severity: str = Field(description="HIGH, MEDIUM, or LOW")
+    explanation: str = Field(description="Why the product violates this rule")
+
+
+class ComplianceVerdict(BaseModel):
+    product_name: str
+    is_compliant: bool
+    compliance_score: int = Field(ge=0, le=100)
+    missing_declarations: list[str]
+    violations: list[Violation]
+    summary: str
 
 
 def _call_gemini_verdict(prompt: str) -> ComplianceVerdict:
@@ -51,22 +69,6 @@ def _call_gemini_verdict(prompt: str) -> ComplianceVerdict:
     if not text:
         raise ValueError("Empty response returned from Gemini API.")
     return ComplianceVerdict.model_validate_json(text)
-
-
-class Violation(BaseModel):
-    field: str = Field(description="Declaration name, e.g., MRP, Net Quantity, Expiry Date")
-    rule_reference: str = Field(description="Cited rule/section from the provided legal context")
-    severity: str = Field(description="HIGH, MEDIUM, or LOW")
-    explanation: str = Field(description="Why the product violates this rule")
-
-
-class ComplianceVerdict(BaseModel):
-    product_name: str
-    is_compliant: bool
-    compliance_score: int = Field(ge=0, le=100)
-    missing_declarations: list[str]
-    violations: list[Violation]
-    summary: str
 
 
 def retrieve_relevant_rules(query_text: str, match_count: int = 5) -> list[dict]:
