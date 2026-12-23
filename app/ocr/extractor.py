@@ -1,10 +1,24 @@
+import base64
+import os
 import warnings
 import cv2
-import easyocr
+import httpx
 import numpy as np
 
 # Silence harmless Apple Silicon MPS pin_memory warning from PyTorch DataLoader
 warnings.filterwarnings("ignore", message=".*pin_memory.*")
+
+OCR_PROVIDER = os.getenv("OCR_PROVIDER", "easyocr").strip().lower()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+
+# Lazily initialized singleton EasyOCR readers (never imported/loaded when OCR_PROVIDER=gemini)
+_USE_GPU: bool | None = None
+_reader_multi = None
+_reader_en = None
+
+# Simple in-memory OCR cache keyed by image URL or SHA-256 hash of image bytes
+_OCR_CACHE: dict[str, dict] = {}
 
 
 def _detect_gpu_support() -> bool:
@@ -21,22 +35,77 @@ def _detect_gpu_support() -> bool:
     return False
 
 
-_USE_GPU = _detect_gpu_support()
+def _get_reader(fast: bool = False):
+    global _USE_GPU, _reader_multi, _reader_en
+    import easyocr
+
+    if _USE_GPU is None:
+        _USE_GPU = _detect_gpu_support()
+
+    def _init(langs: list[str]):
+        try:
+            return easyocr.Reader(langs, gpu=_USE_GPU)
+        except Exception:
+            return easyocr.Reader(langs, gpu=False)
+
+    if fast:
+        if _reader_en is None:
+            _reader_en = _init(["en"])
+        return _reader_en
+
+    if _reader_multi is None:
+        _reader_multi = _init(["en", "hi"])
+    return _reader_multi
 
 
-def _init_reader(langs: list[str]):
-    try:
-        return easyocr.Reader(langs, gpu=_USE_GPU)
-    except Exception:
-        return easyocr.Reader(langs, gpu=False)
+def _extract_text_gemini(image_array: np.ndarray) -> str:
+    api_key = os.getenv("GEMINI_API_KEY", GEMINI_API_KEY).strip()
+    model = os.getenv("GEMINI_MODEL", GEMINI_MODEL).strip() or "gemini-3.5-flash-lite"
+    if not api_key:
+        raise ValueError("GEMINI_API_KEY is required when OCR_PROVIDER=gemini.")
 
+    ok, buf = cv2.imencode(".jpg", image_array, [int(cv2.IMWRITE_JPEG_QUALITY), 88])
+    if not ok:
+        raise ValueError("Failed to encode image for Gemini OCR.")
 
-# Singleton readers initialized once at module load
-_reader_multi = _init_reader(["en", "hi"])
-_reader_en = _init_reader(["en"])
+    b64_image = base64.b64encode(buf.tobytes()).decode("ascii")
+    endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {
+                        "text": (
+                            "Extract ALL visible text from this product packaging image verbatim, "
+                            "including English and Hindi text, MRP, net quantity, dates, batch numbers, "
+                            "ingredients, FSSAI license numbers, manufacturer address, and consumer care details. "
+                            "Separate distinct lines with ' | '. Return only the extracted text with no commentary."
+                        )
+                    },
+                    {
+                        "inlineData": {
+                            "mimeType": "image/jpeg",
+                            "data": b64_image,
+                        }
+                    },
+                ]
+            }
+        ],
+        "generationConfig": {"temperature": 0},
+    }
 
-# Simple in-memory OCR cache keyed by image URL or SHA-256 hash of image bytes
-_OCR_CACHE: dict[str, dict] = {}
+    with httpx.Client(timeout=20.0) as client:
+        resp = client.post(endpoint, params={"key": api_key}, json=payload)
+        resp.raise_for_status()
+        data = resp.json()
+
+    text = (
+        data.get("candidates", [{}])[0]
+        .get("content", {})
+        .get("parts", [{}])[0]
+        .get("text", "")
+    )
+    return " ".join(text.split())
 
 
 def get_cached_ocr(key: str) -> dict | None:
@@ -102,14 +171,28 @@ def prepare_contrast_image(image_bytes: bytes, max_dim: int = 1600) -> np.ndarra
 
 
 def extract_text(image_array: np.ndarray) -> str:
-    results = _reader_multi.readtext(image_array, detail=0, paragraph=False)
+    provider = os.getenv("OCR_PROVIDER", OCR_PROVIDER).strip().lower()
+    if provider == "gemini":
+        return _extract_text_gemini(image_array)
+
+    reader = _get_reader(fast=False)
+    results = reader.readtext(image_array, detail=0, paragraph=False)
     return " | ".join(line.strip() for line in results if line.strip())
 
 
 def extract_text_with_boxes(image_array: np.ndarray, fast: bool = False) -> dict:
     h, w = image_array.shape[:2]
+    provider = os.getenv("OCR_PROVIDER", OCR_PROVIDER).strip().lower()
+    if provider == "gemini":
+        return {
+            "text": _extract_text_gemini(image_array),
+            "boxes": [],
+            "image_width": int(w),
+            "image_height": int(h),
+        }
+
+    reader = _get_reader(fast=fast)
     if fast:
-        reader = _reader_en
         kwargs = {
             "detail": 1,
             "paragraph": False,
@@ -118,7 +201,6 @@ def extract_text_with_boxes(image_array: np.ndarray, fast: bool = False) -> dict
             "mag_ratio": 1.0,
         }
     else:
-        reader = _reader_multi
         kwargs = {"detail": 1, "paragraph": False}
 
     results = reader.readtext(image_array, **kwargs)
