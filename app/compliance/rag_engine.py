@@ -1,4 +1,5 @@
 import os
+import httpx
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 from ollama import Client
@@ -6,11 +7,50 @@ from supabase import create_client
 
 load_dotenv()
 
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "ollama").strip().lower()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+
 ollama_client = Client(host=os.getenv("OLLAMA_HOST", "http://localhost:11434"))
 CHAT_MODEL = os.getenv("OLLAMA_CHAT_MODEL", "llama3.2:3b")
 EMBED_MODEL = os.getenv("OLLAMA_EMBED_MODEL", "nomic-embed-text")
 USE_LLM_SUMMARY = os.getenv("USE_LLM_SUMMARY", "0").strip() == "1"
 supabase = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_KEY"])
+
+
+def _call_gemini_verdict(prompt: str) -> ComplianceVerdict:
+    if not GEMINI_API_KEY:
+        raise ValueError("GEMINI_API_KEY is not set.")
+    endpoint = (
+        f"https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{GEMINI_MODEL}:generateContent"
+    )
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": 0,
+            "responseMimeType": "application/json",
+            "responseSchema": ComplianceVerdict.model_json_schema(),
+        },
+    }
+    with httpx.Client(timeout=15.0) as client:
+        resp = client.post(
+            endpoint,
+            params={"key": GEMINI_API_KEY},
+            json=payload,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+
+    text = (
+        data.get("candidates", [{}])[0]
+        .get("content", {})
+        .get("parts", [{}])[0]
+        .get("text", "")
+    )
+    if not text:
+        raise ValueError("Empty response returned from Gemini API.")
+    return ComplianceVerdict.model_validate_json(text)
 
 
 class Violation(BaseModel):
@@ -165,7 +205,12 @@ def evaluate_compliance(
         return "Unnamed Commodity"
 
     if USE_LLM_SUMMARY:
-        retrieved = retrieve_relevant_rules(search_query, match_count=5)
+        try:
+            retrieved = retrieve_relevant_rules(search_query, match_count=5)
+        except Exception:
+            # Skip RAG context gracefully if local Ollama embeddings are unavailable in cloud
+            retrieved = []
+
         context_block = "\n\n".join(
             f"[{r['source_file']} p.{r['page_number']}] {r['content']}"
             for r in retrieved
@@ -215,13 +260,28 @@ Important rules:
 {context_block}
 """
 
-        response = ollama_client.chat(
-            model=CHAT_MODEL,
-            messages=[{"role": "user", "content": prompt}],
-            format=ComplianceVerdict.model_json_schema(),
-            options={"temperature": 0},
-        )
-        verdict = ComplianceVerdict.model_validate_json(response.message.content)
+        try:
+            if LLM_PROVIDER == "gemini":
+                verdict = _call_gemini_verdict(prompt)
+            else:
+                response = ollama_client.chat(
+                    model=CHAT_MODEL,
+                    messages=[{"role": "user", "content": prompt}],
+                    format=ComplianceVerdict.model_json_schema(),
+                    options={"temperature": 0},
+                )
+                verdict = ComplianceVerdict.model_validate_json(response.message.content)
+        except Exception as llm_err:
+            # Graceful fallback to deterministic rules output if the LLM fails or times out
+            print(f"[LLM fallback ({LLM_PROVIDER})] {llm_err}")
+            verdict = ComplianceVerdict(
+                product_name=_extract_title_from_text(product_text),
+                is_compliant=is_compliant,
+                compliance_score=deterministic_score,
+                missing_declarations=list(missing_fields),
+                violations=[],
+                summary="",
+            )
     else:
         # Fast deterministic path: skip redundant llama3.2:3b generation
         verdict = ComplianceVerdict(
