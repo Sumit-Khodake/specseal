@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Analytics — SpecSeal</title>
+  <link rel="icon" type="image/png" href="/static/img/specseal-logo.png?v=9" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/css/ledger.css?v=16" />
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="brand-row">
+        <a href="/" class="brand-link">
+          <img src="/static/img/specseal-logo.png?v=9" alt="" class="brand-logo" width="30" height="30" />
+          <h1 class="brand-title">SpecSeal</h1>
+        </a>
+        <div class="brand-meta">
+          <span class="service-indicator" aria-live="polite">
+            <span class="service-dot" id="serviceDot"></span>
+            <span id="serviceLabel">Checking</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="site-nav-row">
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a href="/" class="nav-link">Audit Desk</a>
+          <a href="/archive" class="nav-link">Scan Archive</a>
+          <a href="/analytics" class="nav-link active">Analytics &amp; Reports</a>
+        </nav>
+        <button type="button" class="rulebook-trigger" data-open-rulebook title="Open Legal Metrology Rules 2011 PDF">Rulebook</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container page-enter">
+    <div class="page-head">
+      <div>
+        <h2 class="page-title">Analytics &amp; Reports</h2>
+        <p class="page-sub">Aggregated compliance metrics, rule failure patterns, and indicative Rule 32 exposure from recorded audits.</p>
+      </div>
+      <div class="btn-group">
+        <button type="button" id="refreshAnalyticsBtn" class="btn-ghost">Refresh</button>
+      </div>
+    </div>
+
+    <div id="analyticsError" class="error-banner" role="alert" style="margin-bottom: 20px;">
+      <span class="error-label">Analytics Error</span>
+      <span id="analyticsErrorMsg"></span>
+    </div>
+
+    <!-- 4-Card KPI Strip -->
+    <section class="kpi-grid" aria-label="Key metrics">
+      <article class="kpi-card">
+        <p class="kpi-label">Total Audits Run</p>
+        <p class="kpi-value" id="kpiTotal">—</p>
+        <p class="kpi-sub" id="kpiTotalSub">0 IMAGE · 0 URL</p>
+      </article>
+      <article class="kpi-card">
+        <p class="kpi-label">Average Compliance Score</p>
+        <p class="kpi-value" id="kpiAvgScore">—</p>
+        <p class="kpi-sub">Out of 100</p>
+      </article>
+      <article class="kpi-card">
+        <p class="kpi-label">Compliance Rate</p>
+        <p class="kpi-value" id="kpiRate">—</p>
+        <p class="kpi-sub" id="kpiRateSub">Zero missing declarations</p>
+      </article>
+      <article class="kpi-card">
+        <p class="kpi-label">Indicative Penalty Exposure</p>
+        <p class="kpi-value" id="kpiPenalty">—</p>
+        <p class="kpi-sub">Jan Vishwas 2026 · Sec. 36(1) (2nd-offence cap)</p>
+      </article>
+    </section>
+
+    <!-- 2x2 Chart Grid -->
+    <section class="charts-grid">
+      <article class="panel">
+        <div class="panel-header">
+          <h3 class="panel-kicker">Compliance Split</h3>
+          <span class="panel-kicker">By Scan</span>
+        </div>
+        <div class="panel-body">
+          <div class="donut-wrap">
+            <canvas id="chartCompliance"></canvas>
+            <div class="donut-center">
+              <span class="donut-center-num" id="donutComplianceTotal">0</span>
+              <span class="donut-center-label">Scans</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-header">
+          <h3 class="panel-kicker">Most Frequently Missing Declarations</h3>
+          <span class="panel-kicker">Rule Failures</span>
+        </div>
+        <div class="panel-body">
+          <div class="chart-wrap">
+            <canvas id="chartMissing"></canvas>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-header">
+          <h3 class="panel-kicker">Violation Severity Split</h3>
+          <span class="panel-kicker">All Citations</span>
+        </div>
+        <div class="panel-body">
+          <div class="donut-wrap">
+            <canvas id="chartSeverity"></canvas>
+            <div class="donut-center">
+              <span class="donut-center-num" id="donutSeverityTotal">0</span>
+              <span class="donut-center-label">Issues</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-header">
+          <h3 class="panel-kicker">Average Score by Category</h3>
+          <span class="panel-kicker">0–100 Scale</span>
+        </div>
+        <div class="panel-body">
+          <div class="chart-wrap">
+            <canvas id="chartCategory"></canvas>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Full-Width Trend Chart -->
+    <section class="panel chart-panel">
+      <div class="panel-header">
+        <h3 class="panel-kicker">Compliance Score Trend</h3>
+        <span class="panel-kicker">Chronological History</span>
+      </div>
+      <div class="panel-body">
+        <div class="chart-wrap chart-wrap-tall">
+          <canvas id="chartTrend"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Top Cited Rules Table -->
+    <section class="panel">
+      <div class="panel-header">
+        <h3 class="panel-kicker">Top Cited Rules Summary</h3>
+        <span class="panel-kicker">2011 Rules &amp; Standards</span>
+      </div>
+      <div id="rulesSummaryBody">
+        <div class="table-empty">Loading cited rules summary…</div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="/static/js/common.js?v=16"></script>
+  <script src="/static/js/analytics.js?v=16"></script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scan Archive — SpecSeal</title>
+  <link rel="icon" type="image/png" href="/static/img/specseal-logo.png?v=9" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/css/ledger.css?v=16" />
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="brand-row">
+        <a href="/" class="brand-link">
+          <img src="/static/img/specseal-logo.png?v=9" alt="" class="brand-logo" width="30" height="30" />
+          <h1 class="brand-title">SpecSeal</h1>
+        </a>
+        <div class="brand-meta">
+          <span class="service-indicator" aria-live="polite">
+            <span class="service-dot" id="serviceDot"></span>
+            <span id="serviceLabel">Checking</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="site-nav-row">
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a href="/" class="nav-link">Audit Desk</a>
+          <a href="/archive" class="nav-link active">Scan Archive</a>
+          <a href="/analytics" class="nav-link">Analytics &amp; Reports</a>
+        </nav>
+        <button type="button" class="rulebook-trigger" data-open-rulebook title="Open Legal Metrology Rules 2011 PDF">Rulebook</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container page-enter">
+    <div class="page-head">
+      <div>
+        <h2 class="page-title">Scan Archive</h2>
+        <p class="page-sub">Search, filter, sort, export, and print recorded Legal Metrology audits.</p>
+      </div>
+      <div class="btn-group">
+        <button type="button" id="exportCsvBtn" class="btn-ghost" disabled>Export CSV</button>
+        <button type="button" id="refreshArchiveBtn" class="btn-ghost">Refresh</button>
+      </div>
+    </div>
+
+    <section class="panel">
+      <div class="filter-bar">
+        <input
+          type="search"
+          id="archiveSearch"
+          class="control-input filter-search"
+          placeholder="Search product name or transcript..."
+          aria-label="Search scans"
+        />
+
+        <div class="filter-select-wrap">
+          <label class="filter-label" for="categoryFilter">Category</label>
+          <select id="categoryFilter" class="control-select">
+            <option value="ALL">ALL</option>
+            <option value="FOOD">FOOD</option>
+            <option value="MEDICINE">MEDICINE</option>
+            <option value="GENERAL">GENERAL</option>
+          </select>
+        </div>
+
+        <div class="filter-select-wrap">
+          <label class="filter-label" for="sourceFilter">Source</label>
+          <select id="sourceFilter" class="control-select">
+            <option value="ALL">ALL</option>
+            <option value="IMAGE">IMAGE</option>
+            <option value="URL">URL</option>
+          </select>
+        </div>
+
+        <div class="filter-select-wrap">
+          <label class="filter-label" for="statusFilter">Status</label>
+          <select id="statusFilter" class="control-select">
+            <option value="ALL">ALL</option>
+            <option value="COMPLIANT">COMPLIANT</option>
+            <option value="NON-COMPLIANT">NON-COMPLIANT</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="archive-error-wrap">
+        <div id="archiveError" class="error-banner" role="alert">
+          <span class="error-label">Archive Error</span>
+          <span id="archiveErrorMsg"></span>
+        </div>
+      </div>
+
+      <div id="archiveBody">
+        <div class="table-empty">Loading compliance archive…</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Slide-Over Detail Drawer -->
+  <div id="drawerBackdrop" class="drawer-backdrop" aria-hidden="true"></div>
+  <aside
+    id="archiveDrawer"
+    class="drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="drawerTitle"
+    aria-hidden="true"
+  >
+    <div class="drawer-header">
+      <p class="drawer-kicker" id="drawerKicker">Archive Record</p>
+      <div class="btn-group">
+        <button type="button" id="drawerPrintBtn" class="btn-ghost">Print / Save PDF</button>
+        <button type="button" id="drawerCloseBtn" class="drawer-close" aria-label="Close record drawer">×</button>
+      </div>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <script src="/static/js/common.js?v=16"></script>
+  <script src="/static/js/archive.js?v=16"></script>
+</body>
+</html>

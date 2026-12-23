@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Audit Desk — SpecSeal</title>
+  <link rel="icon" type="image/png" href="/static/img/specseal-logo.png?v=9" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/css/ledger.css?v=16" />
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="brand-row">
+        <a href="/" class="brand-link">
+          <img src="/static/img/specseal-logo.png?v=9" alt="" class="brand-logo" width="30" height="30" />
+          <h1 class="brand-title">SpecSeal</h1>
+        </a>
+        <div class="brand-meta">
+          <span class="service-indicator" aria-live="polite">
+            <span class="service-dot" id="serviceDot"></span>
+            <span id="serviceLabel">Checking</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="site-nav-row">
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a href="/" class="nav-link active">Audit Desk</a>
+          <a href="/archive" class="nav-link">Scan Archive</a>
+          <a href="/analytics" class="nav-link">Analytics &amp; Reports</a>
+        </nav>
+        <button type="button" class="rulebook-trigger" data-open-rulebook title="Open Legal Metrology Rules 2011 PDF">Rulebook</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container page-enter">
+    <div class="audit-grid">
+      <!-- Left Panel: Evidence Intake -->
+      <aside class="panel audit-intake-col">
+        <div class="panel-header">
+          <h2 class="panel-kicker">Evidence Intake</h2>
+          <span class="panel-kicker" id="intakeKindLabel">Image / Label</span>
+        </div>
+        <div class="panel-body">
+          <div class="mode-toggle" role="group" aria-label="Evidence source type">
+            <button type="button" class="mode-btn" id="modeImageBtn" aria-pressed="true" data-mode="image">
+              Label Image
+            </button>
+            <button type="button" class="mode-btn" id="modeUrlBtn" aria-pressed="false" data-mode="url">
+              Product URL
+            </button>
+            <button type="button" class="mode-btn" id="modeBulkBtn" aria-pressed="false" data-mode="bulk">
+              Bulk Scan
+            </button>
+          </div>
+
+          <div id="intakeImagePane" class="intake-pane active">
+            <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload packaging label images">
+              <input type="file" id="fileInput" class="file-input" accept="image/*" multiple />
+              <div class="dropzone-empty">
+                <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                  <path d="M12 16V4m0 0L8 8m4-4l4 4" />
+                  <path d="M4 15v4a1 1 0 001 1h14a1 1 0 001-1v-4" />
+                </svg>
+                <p class="dropzone-title">Deposit label photographs</p>
+                <p class="dropzone-hint">Drag and drop up to 4 sides (front, back, panels), or click to browse</p>
+                <p class="dropzone-formats">JPG · PNG · WEBP · MAX 4</p>
+              </div>
+              <div class="preview-wrap">
+                <div class="file-meta-row">
+                  <span id="fileName" class="file-name"></span>
+                  <button type="button" id="removeFileBtn" class="btn-link">Clear all</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="queuedFilesList" class="queued-files-list" hidden></div>
+
+            <button type="button" id="runAuditBtn" class="btn-primary" disabled>
+              Run Compliance Audit
+            </button>
+
+            <p class="upload-note">
+              Submitted images pass through CLAHE enhancement, bilingual EasyOCR (English &amp; Hindi), deterministic field checks, and Legal Metrology RAG evaluation.
+            </p>
+          </div>
+
+          <div id="intakeUrlPane" class="intake-pane">
+            <div class="url-box">
+              <label class="url-field-label" for="listingUrlInput">Listing Web Address</label>
+              <input
+                type="url"
+                id="listingUrlInput"
+                class="url-input"
+                placeholder="https://example.com/product/..."
+                autocomplete="url"
+                spellcheck="false"
+              />
+              <p class="url-helper">
+                Note: Some e-commerce marketplaces block automated fetches (403/503 or CAPTCHA). If blocked, switch to Label Image and upload a screenshot.
+              </p>
+            </div>
+
+            <button type="button" id="scanUrlBtn" class="btn-primary" disabled>
+              Scan Listing URL
+            </button>
+
+            <div id="urlImageNote" class="url-image-note" hidden>
+              Product image unavailable for overlay; audit performed from listing HTML.
+            </div>
+
+            <p class="upload-note">
+              Listing HTML is cleaned, parsed for product declarations under Rule 6(10), checked against deterministic rules, and evaluated via Legal Metrology RAG &amp; Ollama.
+            </p>
+          </div>
+
+          <div id="intakeBulkPane" class="intake-pane">
+            <div class="url-box">
+              <label class="url-field-label" for="bulkUrlInput">Product URLs (one per line, max 10)</label>
+              <textarea
+                id="bulkUrlInput"
+                class="bulk-textarea"
+                placeholder="https://www.amazon.in/dp/...&#10;https://www.amazon.in/dp/..."
+                spellcheck="false"
+              ></textarea>
+              <div class="bulk-csv-row">
+                <input type="file" id="bulkCsvInput" class="file-input" accept=".csv,text/csv" />
+                <button type="button" id="bulkCsvBtn" class="btn-ghost">Import .CSV</button>
+                <span id="bulkUrlCount" class="bulk-count-label">0 / 10 URLs</span>
+              </div>
+              <p class="url-helper">
+                Scans run sequentially through <code>/scan-url</code> so EasyOCR/MPS memory stays stable. Failed URLs are recorded and skipped.
+              </p>
+            </div>
+
+            <button type="button" id="startBulkBtn" class="btn-primary" disabled>
+              Start Bulk Audit
+            </button>
+
+            <div id="bulkProgress" class="bulk-progress" hidden>
+              <p id="bulkProgressLabel" class="bulk-progress-label">Ready</p>
+              <div class="bulk-progress-track">
+                <div id="bulkProgressFill" class="bulk-progress-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Shared preview + gallery switcher + OCR bounding-box canvas -->
+          <div id="sharedPreviewBlock" class="shared-preview-block" hidden>
+            <div class="preview-frame">
+              <span class="preview-corners" aria-hidden="true"></span>
+              <div class="preview-stage" id="previewStage">
+                <img id="previewImg" class="preview-img" alt="Product label preview" />
+                <canvas id="bboxCanvas" class="bbox-canvas hidden" aria-label="OCR bounding boxes overlay"></canvas>
+              </div>
+            </div>
+            <div class="gallery-strip" id="galleryStrip" hidden aria-label="Product gallery images"></div>
+            <div class="bbox-controls" id="bboxControls" hidden>
+              <label class="bbox-toggle">
+                <input type="checkbox" id="bboxToggle" checked />
+                <span>Show Bounding Boxes</span>
+              </label>
+              <div class="bbox-pills" role="group" aria-label="Bounding box filter">
+                <button type="button" class="bbox-pill active" id="bboxFilterAll" data-filter="all">All Text</button>
+                <button type="button" class="bbox-pill" id="bboxFilterMatched" data-filter="matched">Matched Rules Only</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="auditError" class="error-banner" role="alert">
+            <span class="error-label">Audit Error</span>
+            <span id="auditErrorMsg"></span>
+          </div>
+          <p id="intakeStatusLine" class="intake-status-line" hidden aria-live="polite"></p>
+        </div>
+      </aside>
+
+      <!-- Right Panel: Audit Determination -->
+      <section class="panel result-shell" aria-live="polite">
+        <div class="panel-header">
+          <h2 class="panel-kicker">Audit Determination</h2>
+          <span class="panel-kicker" id="resultMeta">Awaiting evidence</span>
+        </div>
+
+        <div id="emptyState" class="empty-state">
+          <div class="empty-cover">
+            <h3 class="empty-title">Ready for Inspection</h3>
+            <p class="empty-copy">
+              Submit a label image or product URL to generate a Legal Metrology audit report.
+            </p>
+
+            <div class="empty-flow" aria-label="Audit workflow">
+              <div class="empty-step-card">
+                <span class="empty-step-num">01</span>
+                <p class="empty-step-title">Upload or Paste URL</p>
+                <p class="empty-step-desc">Front/back label photo or listing link</p>
+              </div>
+              <span class="empty-flow-arrow" aria-hidden="true">→</span>
+              <div class="empty-step-card">
+                <span class="empty-step-num">02</span>
+                <p class="empty-step-title">OCR &amp; Rule Check</p>
+                <p class="empty-step-desc">Extracts fields &amp; checks 2011 rules</p>
+              </div>
+              <span class="empty-flow-arrow" aria-hidden="true">→</span>
+              <div class="empty-step-card">
+                <span class="empty-step-num">03</span>
+                <p class="empty-step-title">Audit Determination</p>
+                <p class="empty-step-desc">Category score, citations &amp; verdict</p>
+              </div>
+            </div>
+
+            <div class="supported-cats">
+              <span class="supported-cats-label">Supported Categories</span>
+              <div class="supported-cats-row">
+                <span class="cat-pill">FOOD <span class="cat-pill-sub">(incl. FSSAI)</span></span>
+                <span class="cat-pill">COSMETIC <span class="cat-pill-sub">(Rule 6(4A)(d))</span></span>
+                <span class="cat-pill">ELECTRONICS</span>
+                <span class="cat-pill">MEDICINE</span>
+                <span class="cat-pill">GENERAL</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="pipelineState" class="pipeline-state">
+          <h3 class="pipeline-heading">Evaluating commodity label</h3>
+          <p class="pipeline-sub">Running local OCR, deterministic checks, and regulatory retrieval.</p>
+          <ol class="pipeline-steps" id="pipelineSteps">
+            <li class="pipeline-step" data-step="0">
+              <span class="step-index">1</span>
+              <div>
+                <p class="step-title">OpenCV CLAHE preprocessing</p>
+                <p class="step-desc">Contrast normalization and denoising for label legibility</p>
+              </div>
+              <span class="step-status">Queued</span>
+            </li>
+            <li class="pipeline-step" data-step="1">
+              <span class="step-index">2</span>
+              <div>
+                <p class="step-title">EasyOCR (en+hi) extraction</p>
+                <p class="step-desc">Reading English and Devanagari declarations from the package</p>
+              </div>
+              <span class="step-status">Queued</span>
+            </li>
+            <li class="pipeline-step" data-step="2">
+              <span class="step-index">3</span>
+              <div>
+                <p class="step-title">Deterministic checks</p>
+                <p class="step-desc">Scanning for MRP, net quantity, manufacturer, expiry, FSSAI &amp; care</p>
+              </div>
+              <span class="step-status">Queued</span>
+            </li>
+            <li class="pipeline-step" data-step="3">
+              <span class="step-index">4</span>
+              <div>
+                <p class="step-title">Legal Metrology RAG &amp; Ollama verdict</p>
+                <p class="step-desc">Grounding findings against retrieved statutory excerpts</p>
+              </div>
+              <span class="step-status">Queued</span>
+            </li>
+          </ol>
+        </div>
+
+        <div id="bulkResultsView" class="bulk-results-view"></div>
+        <div id="verdictView" class="verdict-view"></div>
+      </section>
+    </div>
+  </main>
+
+  <div id="bboxTooltip" class="bbox-tooltip" hidden></div>
+
+  <script src="/static/js/common.js?v=16"></script>
+  <script src="/static/js/audit.js?v=16"></script>
+</body>
+</html>
